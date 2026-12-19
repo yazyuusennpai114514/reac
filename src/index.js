@@ -208,7 +208,8 @@ export default {
   async fetch(req, env) {
     const origin = req.headers.get('Origin');
     const allowed = (env.ALLOWED_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean);
-    const cors = origin && allowed.includes(origin);
+    const any = allowed.includes('*'); // "*" なら、どのサイトからでも使える
+    const cors = origin && (any || allowed.includes(origin));
     let res;
     if (req.method === 'OPTIONS') res = new Response(null, { status: 204 });
     else {
@@ -217,8 +218,8 @@ export default {
     }
     if (cors) {
       res = new Response(res.body, res);
-      res.headers.set('Access-Control-Allow-Origin', origin);
-      res.headers.set('Vary', 'Origin');
+      res.headers.set('Access-Control-Allow-Origin', any ? '*' : origin);
+      if (!any) res.headers.set('Vary', 'Origin');
       res.headers.set('Access-Control-Allow-Headers', 'Content-Type');
       res.headers.set('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
     }
