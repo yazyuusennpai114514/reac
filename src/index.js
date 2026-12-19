@@ -47,6 +47,75 @@ async function consumeToken(env, tok) {
 
 const getState = env => env.STATE.get(env.STATE.idFromName('global'));
 
+// ---- 入場パス（サイトに入る前の確認用。署名つき・Cookieまたは文字列） ----
+async function issuePass(env) {
+  const ttl = (+env.GATE_TTL_HOURS || 12) * 3600;
+  const payload = b64u(enc.encode(JSON.stringify({ e: Date.now() + ttl * 1000 })));
+  const sig = await crypto.subtle.sign('HMAC', await hmacKey(env.CAPTCHA_SECRET, ['sign']), enc.encode('pass.' + payload));
+  return { value: payload + '.' + b64u(new Uint8Array(sig)), ttl };
+}
+async function checkPass(env, v) {
+  if (typeof v !== 'string') return false;
+  const parts = v.split('.');
+  if (parts.length !== 2) return false;
+  try {
+    const ok = await crypto.subtle.verify('HMAC', await hmacKey(env.CAPTCHA_SECRET, ['verify']), unb64u(parts[1]), enc.encode('pass.' + parts[0]));
+    if (!ok) return false;
+    const d = JSON.parse(dec.decode(unb64u(parts[0])));
+    return !!d && Date.now() <= d.e;
+  } catch (e) { return false; }
+}
+function getCookie(req, name) {
+  const m = (req.headers.get('Cookie') || '').split(/;\s*/).find(c => c.startsWith(name + '='));
+  return m ? m.slice(name.length + 1) : '';
+}
+
+// ---- 入場ゲート（確認が済んでいない人には確認ページ、済んだ人にはサイトを見せる） ----
+const GATE_PAGE = [
+  '<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8">',
+  '<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">',
+  '<title>ロボットじゃないか確認</title>',
+  '<style>:root{color-scheme:light dark}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:20px;font:16px/1.7 system-ui,"Hiragino Sans","Yu Gothic",sans-serif;background:#e9eef3;color:#17202e}',
+  '@media(prefers-color-scheme:dark){body{background:#0f151d;color:#e8edf3}}',
+  'main{width:100%;max-width:440px}h1{font-size:1.3rem;margin:0 0 4px}p{margin:0 0 16px;opacity:.75;font-size:.92rem}</style></head><body><main>',
+  '<h1>サイトに入る前の確認</h1><p>ロボットではないことを確認します。</p>',
+  '<div data-captcha></div><noscript><p>この確認にはJavaScriptが必要です。</p></noscript></main>',
+  '<script src="/captcha/widget.js"></script>',
+  '<script>document.addEventListener("captcha:verified",function(e){fetch("/captcha/pass",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({token:e.detail.token})}).then(function(){location.reload()}).catch(function(){location.reload()})});</script>',
+  '</body></html>'
+].join('');
+
+async function gateHandler(req, env, url) {
+  if (!env.CAPTCHA_SECRET) return new Response('CAPTCHA_SECRET is not set', { status: 500 });
+  if (!(await checkPass(env, getCookie(req, 'captcha_pass')))) {
+    return new Response(GATE_PAGE, {
+      status: 403,
+      headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', 'X-Content-Type-Options': 'nosniff' }
+    });
+  }
+  // 確認済み → 本来のサイトへ。passのCookieは中身に渡さない
+  const headers = new Headers(req.headers);
+  headers.delete('Host');
+  const ck = (headers.get('Cookie') || '').split(/;\s*/).filter(c => c && !c.startsWith('captcha_pass=')).join('; ');
+  if (ck) headers.set('Cookie', ck); else headers.delete('Cookie');
+  const hasBody = req.method !== 'GET' && req.method !== 'HEAD';
+  if (!env.GATE_ORIGIN) {
+    if (url.hostname.endsWith('.workers.dev')) return new Response('GATE_ORIGIN is not set', { status: 500 });
+    return fetch(new Request(req, { headers })); // ルート方式: 同じドメインの本来のサイトへ
+  }
+  const origin = new URL(env.GATE_ORIGIN);
+  const res = await fetch(new Request(new URL(url.pathname + url.search, origin), {
+    method: req.method, headers, body: hasBody ? req.body : null, redirect: 'manual'
+  }));
+  const loc = res.headers.get('Location');
+  if (loc && loc.startsWith(origin.origin)) {
+    const r2 = new Response(res.body, res);
+    r2.headers.set('Location', url.origin + loc.slice(origin.origin.length));
+    return r2;
+  }
+  return res;
+}
+
 // ---- Durable Object ----
 export class CaptchaState extends DurableObject {
   constructor(ctx, env) {
@@ -142,7 +211,8 @@ function safeEqual(a, b) {
 async function route(req, env) {
   const url = new URL(req.url), p = url.pathname;
   const ip = req.headers.get('CF-Connecting-IP') || 'unknown';
-  const needsSecret = p.startsWith('/captcha/') || p === '/submit';
+  const gate = env.GATE_ENABLED === '1';
+  const needsSecret = p.startsWith('/captcha/') || p === '/submit' || p.startsWith('/demo/');
   if (needsSecret && req.method !== 'GET' && !env.CAPTCHA_SECRET) return json({ error: 'CAPTCHA_SECRET is not set' }, 500);
   const st = getState(env);
 
@@ -186,12 +256,44 @@ async function route(req, env) {
     return json({ success: await consumeToken(env, body.token) });
   }
 
-  // デモ用フォームの送信先
-  if (req.method === 'POST' && p === '/submit') {
+  // 確認に成功したトークンを「入場パス」に交換する（Cookieで返す。return=token なら文字列で返す）
+  if (req.method === 'POST' && p === '/captcha/pass') {
+    let body;
+    try { body = await readBody(req); } catch (e) { return json({ ok: false }, 400); }
+    if (!(await consumeToken(env, body.token))) return json({ ok: false }, 403);
+    const pass = await issuePass(env);
+    if (body.return === 'token') return json({ ok: true, pass: pass.value, ttl: pass.ttl });
+    const res = json({ ok: true, ttl: pass.ttl });
+    res.headers.append('Set-Cookie', 'captcha_pass=' + pass.value + '; Path=/; Max-Age=' + pass.ttl + '; HttpOnly; SameSite=Lax' + (url.protocol === 'https:' ? '; Secure' : ''));
+    return res;
+  }
+  if (req.method === 'GET' && p === '/captcha/check') {
+    return json({ ok: env.CAPTCHA_SECRET ? await checkPass(env, url.searchParams.get('pass')) : false });
+  }
+
+  // デモ用フォームの送信先（入場ゲートを使うときは無効）
+  if (!gate && req.method === 'POST' && p === '/submit') {
     let body;
     try { body = await readBody(req); } catch (e) { return json({ ok: false }, 400); }
     if (!(await consumeToken(env, body.captcha_token))) return json({ ok: false, error: 'captcha_failed' }, 403);
     return json({ ok: true, message: '送信を受け付けました: ' + String(body.message || '').slice(0, 200) });
+  }
+
+  // 会員限定ページのデモ：トークンが正しいときだけ中身を返す
+  if (!gate && req.method === 'POST' && p === '/demo/secret') {
+    let body;
+    try { body = await readBody(req); } catch (e) { return json({ ok: false }, 400); }
+    if (!(await consumeToken(env, body.captcha_token))) return json({ ok: false, error: 'captcha_failed' }, 403);
+    return json({
+      ok: true,
+      title: 'ようこそ、会員ページへ',
+      lead: 'この内容は、CAPTCHAの確認を通った人にだけ、サーバーが返したものです。',
+      items: [
+        { h: 'HTMLには入っていません', p: 'ページのソースを見ても、この文章は出てきません。確認が済んだあとにサーバーから届いています。' },
+        { h: 'トークンは1回きり', p: 'リロードすると、もう一度確認が必要です。実際のサイトでは、確認後にログインセッション（Cookie）を発行して、毎回やり直さなくて済むようにします。' },
+        { h: '自分のサイトで使うとき', p: '返す中身を、会員限定の記事やダウンロードリンクなどに差し替えてください。' }
+      ]
+    });
   }
 
   // テスト専用（.dev.vars に CAPTCHA_TEST=1 を書いたときだけ有効。本番では設定しない）
@@ -201,6 +303,9 @@ async function route(req, env) {
     return rec ? json({ answer: rec.answer }) : json({ error: 'none' }, 404);
   }
 
+  // APIに当てはまらないもの: 入場ゲートが有効なら確認、それ以外（と /captcha/ の部品）は静的ファイル
+  if (gate && !p.startsWith('/captcha/')) return gateHandler(req, env, url);
+  if (env.ASSETS) return env.ASSETS.fetch(req);
   return new Response(null, { status: 404 });
 }
 
