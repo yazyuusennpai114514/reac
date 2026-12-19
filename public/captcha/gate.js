@@ -2,19 +2,25 @@
  * <head> の中にこれを入れる:  <script src="https://（WorkerのURL）/captcha/gate.js"></script>
  * 確認が済むまでページ全体を隠して、確認ページを重ねて表示する。
  * 注意: ブラウザ側だけの仕組みなので、JavaScriptを動かさないボットは止められない。
- *       本当に中身を守りたいときは、Worker経由で配信する方式（GATE_ENABLED）を使うこと。
+ *       本当に中身を守りたいときは、次のどちらかを使うこと。
+ *         ・Worker経由で配信する方式（GATE_ENABLED）
+ *         ・自分のサーバーで確認済みかを調べる方式: <script src=".../gate.js" data-cookie></script>
+ *           確認に成功するとサイト自身のCookie(captcha_pass)に入場パスを保存してリロードする。
+ *           サーバー側で /captcha/passverify を呼び、パスがあるときだけ中身を返す。
  */
 (function () {
   var script = document.currentScript;
   var BASE = new URL(script.src, location.href).origin;
   var KEY = 'captcha_pass';
+  var cookieMode = script.hasAttribute('data-cookie');
+  var HOST = location.hostname;
 
   var hide = document.createElement('style');
   hide.textContent = 'html{visibility:hidden!important}';
   document.head.appendChild(hide);
 
   var pass = null;
-  try { pass = localStorage.getItem(KEY); } catch (e) {}
+  if (!cookieMode) { try { pass = localStorage.getItem(KEY); } catch (e) {} }
 
   function reveal(overlay) {
     hide.remove();
@@ -24,7 +30,7 @@
 
   function check() {
     if (!pass) return Promise.resolve(false);
-    return fetch(BASE + '/captcha/check?pass=' + encodeURIComponent(pass))
+    return fetch(BASE + '/captcha/check?pass=' + encodeURIComponent(pass) + '&host=' + encodeURIComponent(HOST))
       .then(function (r) { return r.json(); })
       .then(function (j) { return !!j.ok; })
       .catch(function () { return false; });
@@ -53,9 +59,16 @@
       fetch(BASE + '/captcha/pass', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token: e.detail.token, return: 'token' })
+        body: JSON.stringify({ token: e.detail.token, return: 'token', host: HOST })
       }).then(function (r) { return r.json(); }).then(function (j) {
-        if (j.ok) { try { localStorage.setItem(KEY, j.pass); } catch (err) {} reveal(overlay); }
+        if (!j.ok) return;
+        if (cookieMode) {
+          document.cookie = KEY + '=' + j.pass + '; Path=/; Max-Age=' + j.ttl + '; SameSite=Lax' + (location.protocol === 'https:' ? '; Secure' : '');
+          location.reload();
+          return;
+        }
+        try { localStorage.setItem(KEY, j.pass); } catch (err) {}
+        reveal(overlay);
       });
     });
 
