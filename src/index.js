@@ -48,13 +48,14 @@ async function consumeToken(env, tok) {
 const getState = env => env.STATE.get(env.STATE.idFromName('global'));
 
 // ---- 入場パス（サイトに入る前の確認用。署名つき・Cookieまたは文字列） ----
-async function issuePass(env) {
+const normHost = s => (typeof s === 'string' && /^[a-z0-9.-]{1,253}$/i.test(s)) ? s.toLowerCase() : '';
+async function issuePass(env, host) {
   const ttl = (+env.GATE_TTL_HOURS || 12) * 3600;
-  const payload = b64u(enc.encode(JSON.stringify({ e: Date.now() + ttl * 1000 })));
+  const payload = b64u(enc.encode(JSON.stringify({ e: Date.now() + ttl * 1000, h: host || undefined })));
   const sig = await crypto.subtle.sign('HMAC', await hmacKey(env.CAPTCHA_SECRET, ['sign']), enc.encode('pass.' + payload));
   return { value: payload + '.' + b64u(new Uint8Array(sig)), ttl };
 }
-async function checkPass(env, v) {
+async function checkPass(env, v, host) {
   if (typeof v !== 'string') return false;
   const parts = v.split('.');
   if (parts.length !== 2) return false;
@@ -62,7 +63,8 @@ async function checkPass(env, v) {
     const ok = await crypto.subtle.verify('HMAC', await hmacKey(env.CAPTCHA_SECRET, ['verify']), unb64u(parts[1]), enc.encode('pass.' + parts[0]));
     if (!ok) return false;
     const d = JSON.parse(dec.decode(unb64u(parts[0])));
-    return !!d && Date.now() <= d.e;
+    if (!d || Date.now() > d.e) return false;
+    return !d.h || d.h === normHost(host); // ホスト名つきのパスは、そのサイトでだけ有効
   } catch (e) { return false; }
 }
 function getCookie(req, name) {
@@ -87,7 +89,7 @@ const GATE_PAGE = [
 
 async function gateHandler(req, env, url) {
   if (!env.CAPTCHA_SECRET) return new Response('CAPTCHA_SECRET is not set', { status: 500 });
-  if (!(await checkPass(env, getCookie(req, 'captcha_pass')))) {
+  if (!(await checkPass(env, getCookie(req, 'captcha_pass'), url.hostname))) {
     return new Response(GATE_PAGE, {
       status: 403,
       headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', 'X-Content-Type-Options': 'nosniff' }
@@ -200,6 +202,9 @@ async function readBody(req) {
   if ((req.headers.get('content-type') || '').includes('json')) return text ? JSON.parse(text) : {};
   return Object.fromEntries(new URLSearchParams(text));
 }
+function siteSecretOk(env, given) {
+  return (env.CAPTCHA_SITE_SECRET || '').split(',').map(s => s.trim()).filter(Boolean).reduce((ok, s) => safeEqual(given, s) || ok, false);
+}
 function safeEqual(a, b) {
   const x = enc.encode(String(a)), y = enc.encode(String(b));
   if (x.length !== y.length) return false;
@@ -252,8 +257,17 @@ async function route(req, env) {
     if (!env.CAPTCHA_SITE_SECRET) return json({ success: false, error: 'siteverify_disabled' }, 503);
     let body;
     try { body = await readBody(req); } catch (e) { return json({ success: false }, 400); }
-    if (!safeEqual(body.secret || '', env.CAPTCHA_SITE_SECRET)) return json({ success: false }, 403);
+    if (!siteSecretOk(env, body.secret || '')) return json({ success: false }, 403);
     return json({ success: await consumeToken(env, body.token) });
+  }
+
+  // 他のサイトのサーバーが「この人は入場の確認が済んでいるか」を調べる（Cookie captcha_pass の中身を渡す）
+  if (req.method === 'POST' && p === '/captcha/passverify') {
+    if (!env.CAPTCHA_SITE_SECRET) return json({ success: false, error: 'siteverify_disabled' }, 503);
+    let body;
+    try { body = await readBody(req); } catch (e) { return json({ success: false }, 400); }
+    if (!siteSecretOk(env, body.secret || '')) return json({ success: false }, 403);
+    return json({ success: await checkPass(env, body.pass, body.host) });
   }
 
   // 確認に成功したトークンを「入場パス」に交換する（Cookieで返す。return=token なら文字列で返す）
@@ -261,14 +275,16 @@ async function route(req, env) {
     let body;
     try { body = await readBody(req); } catch (e) { return json({ ok: false }, 400); }
     if (!(await consumeToken(env, body.token))) return json({ ok: false }, 403);
-    const pass = await issuePass(env);
+    let host = normHost(body.host);
+    if (!host) { try { host = normHost(new URL(req.headers.get('Origin') || '').hostname); } catch (e) {} }
+    const pass = await issuePass(env, host || url.hostname);
     if (body.return === 'token') return json({ ok: true, pass: pass.value, ttl: pass.ttl });
     const res = json({ ok: true, ttl: pass.ttl });
     res.headers.append('Set-Cookie', 'captcha_pass=' + pass.value + '; Path=/; Max-Age=' + pass.ttl + '; HttpOnly; SameSite=Lax' + (url.protocol === 'https:' ? '; Secure' : ''));
     return res;
   }
   if (req.method === 'GET' && p === '/captcha/check') {
-    return json({ ok: env.CAPTCHA_SECRET ? await checkPass(env, url.searchParams.get('pass')) : false });
+    return json({ ok: env.CAPTCHA_SECRET ? await checkPass(env, url.searchParams.get('pass'), url.searchParams.get('host')) : false });
   }
 
   // デモ用フォームの送信先（入場ゲートを使うときは無効）
