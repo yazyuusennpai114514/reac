@@ -96,3 +96,78 @@ npm test           # 別ターミナルで。レート制限のテストを含�
 確認が済むまでページ全体を隠して、確認画面を重ねる。ただし**ブラウザ側だけの仕組み**なので、JavaScriptを動かさないボットはHTMLをそのまま読める。見た目のゲートとして使うこと。
 
 テストは `test-gate.mjs` の冒頭のコメントを参照。
+
+## 他の人のサイトで使う（どのドメインでも）
+
+Workerを入口にする方式は、そのドメインをCloudflareで管理している人しか使えない。他のサイトでは、次の方式で使う。
+
+### ① 見た目だけでいいなら：HTML1行（方式B）
+
+```html
+<script src="https://（WorkerのURL）/captcha/gate.js"></script>
+```
+
+### ② 本当に中身を守りたいなら：自分のサーバーで確認する
+
+どんなサーバー（PHP・Node・Pythonなど）でも使える。流れは3つ。
+
+1. 確認済みのCookie（`captcha_pass`）がないときは、中身の代わりに**確認ページだけ**を返す。`data-cookie` をつけた `gate.js` を読み込む
+2. 確認に成功すると、`gate.js` がそのサイト自身のCookieに入場パスを保存して、リロードする
+3. Cookieがあるときは、サーバーが `/captcha/passverify` で確かめて、正しければ本来の中身を返す
+
+**PHPの例**（ページの一番上に置く）
+
+```php
+<?php
+function captcha_ok() {
+  $pass = $_COOKIE['captcha_pass'] ?? '';
+  if ($pass === '') return false;
+  $ch = curl_init('https://（WorkerのURL）/captcha/passverify');
+  curl_setopt_array($ch, [
+    CURLOPT_POST => true,
+    CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
+    CURLOPT_POSTFIELDS => json_encode([
+      'secret' => 'このサイト用のCAPTCHA_SITE_SECRET',
+      'pass'   => $pass,
+      'host'   => strtolower(strtok($_SERVER['HTTP_HOST'], ':')),
+    ]),
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_TIMEOUT => 3,
+  ]);
+  $res = json_decode(curl_exec($ch), true);
+  return !empty($res['success']);
+}
+if (!captcha_ok()) {
+  http_response_code(403);
+  echo '<!doctype html><meta charset="utf-8"><title>確認</title>'
+     . '<script src="https://（WorkerのURL）/captcha/gate.js" data-cookie></script>';
+  exit;
+}
+// ここから下に、本来のページ
+```
+
+**Node（Express）の例**
+
+```js
+async function captchaOk(req) {
+  const m = /(?:^|;\s*)captcha_pass=([^;]+)/.exec(req.headers.cookie || '');
+  if (!m) return false;
+  const r = await fetch('https://（WorkerのURL）/captcha/passverify', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ secret: process.env.CAPTCHA_SITE_SECRET, pass: m[1], host: req.hostname })
+  });
+  return (await r.json()).success === true;
+}
+app.use(async (req, res, next) => {
+  if (await captchaOk(req)) return next();
+  res.status(403).send('<!doctype html><meta charset="utf-8"><title>確認</title>' +
+    '<script src="https://（WorkerのURL）/captcha/gate.js" data-cookie></script>');
+});
+```
+
+**メモ**
+
+- 毎回 `passverify` を呼ぶと遅くなる。確認結果を、同じCookie値ごとに1〜5分ほどサーバー側でキャッシュするとよい
+- 入場パスは**ホスト名に結びつく**ので、あるサイトで取ったパスを別のサイトでは使い回せない
+- `CAPTCHA_SITE_SECRET` は**カンマ区切りで複数**登録できる（例：`siteA-xxxx,siteB-yyyy`）。サイトごとに別の合言葉を渡しておくと、問題のあるサイトの分だけ消して止められる。合言葉はそのサイトのサーバーにだけ置き、HTMLには書かない
+- Workerの `ALLOWED_ORIGINS` は `"*"` のままにする（他のドメインのページから呼ぶため）
