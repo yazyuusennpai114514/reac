@@ -107,6 +107,42 @@
     {
       "file": "26.jpg",
       "g": "arx"
+    },
+    {
+      "file": "27.jpg",
+      "g": "nontank"
+    },
+    {
+      "file": "28.jpg",
+      "g": "nontank"
+    },
+    {
+      "file": "29.jpg",
+      "g": "tank"
+    },
+    {
+      "file": "30.jpg",
+      "g": "tank"
+    },
+    {
+      "file": "31.jpg",
+      "g": "tank"
+    },
+    {
+      "file": "32.jpg",
+      "g": "tank"
+    },
+    {
+      "file": "33.jpg",
+      "g": "tank"
+    },
+    {
+      "file": "34.jpg",
+      "g": "nontank"
+    },
+    {
+      "file": "35.jpg",
+      "g": "tank"
     }
   ],
   "questions": [
@@ -129,6 +165,13 @@
       "pos": "ar15",
       "neg": [
         "arx"
+      ]
+    },
+    {
+      "text": "戦車以外",
+      "pos": "nontank",
+      "neg": [
+        "tank"
       ]
     }
   ]
