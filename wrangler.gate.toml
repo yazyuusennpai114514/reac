@@ -1,0 +1,41 @@
+# 入場ゲート専用のWorker（ルート方式）
+# デモやCAPTCHA配信用の wrangler.toml とは「別のWorker」として動かす。
+# デプロイ: npx wrangler deploy -c wrangler.gate.toml
+name = "image-captcha-gate"
+main = "src/index.js"
+compatibility_date = "2025-06-01"
+
+# ★ここを自分のサイトに書き換える★
+#   pattern   : 守りたいサイトのアドレス + /*   （例: "67.resuba.uk/*"）
+#   zone_name : そのドメインの大元（Cloudflareに登録してあるドメイン）（例: "resuba.uk"）
+# そのサイトのDNSレコードは「プロキシ済み（オレンジの雲）」にしておくこと。
+routes = [
+  { pattern = "67.example.com/*", zone_name = "example.com" }
+]
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = true
+
+[[rules]]
+type = "Data"
+globs = ["**/*.jpg"]
+fallthrough = true
+
+[[durable_objects.bindings]]
+name = "STATE"
+class_name = "CaptchaState"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["CaptchaState"]
+
+[vars]
+# ゲートのWorkerは、守るサイトと同じドメインで動くので、他サイトからの利用は許可しない
+ALLOWED_ORIGINS = ""
+GATE_ENABLED = "1"
+# ルート方式なので空のまま（確認済みの人は、そのドメインの本来のサイトにそのまま通る）
+GATE_ORIGIN = ""
+# 一度確認した人を通す時間
+GATE_TTL_HOURS = "12"
