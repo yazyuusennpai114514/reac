@@ -22,5 +22,8 @@ tag = "v1"
 new_sqlite_classes = ["CaptchaState"]
 
 [vars]
-# 別ドメインのページから使う場合だけ。例: "https://example.com,https://www.example.com"
-ALLOWED_ORIGINS = ""
+# 他のサイトのHTMLに埋め込んで使うための許可リスト。
+#   "*"                              … どのサイトからでも使える（URLを貼るだけ）
+#   "https://a.com,https://b.com"    … 書いたサイトだけ
+#   ""                               … このWorkerのデモ画面だけ
+ALLOWED_ORIGINS = "*"
