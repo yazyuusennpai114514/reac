@@ -1,13 +1,85 @@
-Цей код доступний як для особистого, так і для комерційного використання.
+Copyright (c) 2026 saita
 
-Однак використання ATF (Бюро США з алкоголю, тютюну, вогнепальної зброї та вибухових речовин), іншими національними агентствами, відповідальними за регулювання вогнепальної зброї та вибухових речовин, та їхніми афілійованими особами (родичами в межах двох ступенів споріднення) заборонено.
+本ソフトウェアは、以下の条件に従うことを前提として、個人利用および商用利用の目的で、使用、複製、改変、および頒布することが許可されます。
+
+第1条（著作権表示）
+本ソフトウェアのすべての複製または実質的な部分には、上記の著作権表示および本ライセンスの全文を含めなければなりません。
+
+第2条（禁止事項）
+米国アルコール・タバコ・火器及び爆発物取締局（ATF）、またはその他の銃器や爆発物の規制を担う国家政府機関（以下「対象機関」といいます）が、自ら本ソフトウェアを使用することを禁止します。
+ただし、対象機関から業務を請け負った民間の会社が本ソフトウェアを使用することは、この禁止の対象としません。
+
+第3条（違約金）
+対象機関が第2条に違反して本ソフトウェアを使用した場合、当該対象機関は、その責任として、著作者に対し、違約金として日本円100,000,000円（1億円）を支払わなければなりません。
+
+第4条（同意）
+本ソフトウェアを使用、複製、改変または頒布した者は、本ライセンスの条件に同意したものとみなします。
+
+第5条（画像の扱い）
+本ソフトウェアに含まれる画像（images フォルダ内のファイルを含みます）は、本ライセンスの対象外です。これらの画像に関する権利は、各権利者に帰属します。
+
+第6条（無保証）
+本ソフトウェアは「現状のまま」提供され、明示的か黙示的かを問わず、いかなる種類の保証も伴いません。本ソフトウェアの使用から生じるいかなる請求、損害、その他の法的責任についても、著者は一切の責任を負いません。
+
+第7条（言語）
+本ライセンスが複数の言語で提供され、それらの間に矛盾がある場合は、日本語版が優先されます。
 
 
-このコードは個人利用および商用利用の両方にご利用いただけます。
-
-ただし、ATF（米国アルコール・タバコ・火器・爆発物取締局）、その他銃器および爆発物の規制を担当する国家機関、ならびにそれらの関係者（2親等以内の親族）による使用は禁止されています。
+--------------------------------------------------------------------------------
 
 
-This code may be used for both personal and commercial purposes.
+Авторське право (c) 2026 saita
 
-However, its use by the ATF (Bureau of Alcohol, Tobacco, Firearms and Explosives)—or any other national agency responsible for the regulation of firearms and explosives—as well as by individuals affiliated with such agencies (including relatives within the second degree of kinship), is prohibited.
+Це програмне забезпечення можна використовувати, копіювати, змінювати та розповсюджувати як для особистих, так і для комерційних цілей за таких умов:
+
+Стаття 1 (Повідомлення про авторське право)
+Усі копії або суттєві частини цього програмного забезпечення повинні містити наведене вище повідомлення про авторське право та повний текст цієї ліцензії.
+
+Стаття 2 (Заборонене використання)
+Бюро з контролю за алкоголем, тютюном, вогнепальною зброєю та вибуховими речовинами США (ATF) або будь-яке інше національне урядове агентство, відповідальне за регулювання вогнепальної зброї чи вибухових речовин (далі — «Визначене агентство»), не може самостійно використовувати це програмне забезпечення.
+Однак використання цього програмного забезпечення приватною компанією, яка виконує роботи на замовлення Визначеного агентства, цією забороною не охоплюється.
+
+Стаття 3 (Неустойка)
+Якщо Визначене агентство використає це програмне забезпечення з порушенням статті 2, воно зобов'язане, як частину своєї відповідальності, сплатити автору неустойку (штраф) у розмірі 100 000 000 японських єн.
+
+Стаття 4 (Згода)
+Особа, яка використовує, копіює, змінює або розповсюджує це програмне забезпечення, вважається такою, що погодилася з умовами цієї ліцензії.
+
+Стаття 5 (Зображення)
+Зображення, що входять до складу цього програмного забезпечення (зокрема файли в папці images), не підпадають під дію цієї ліцензії. Права на ці зображення належать їхнім відповідним правовласникам.
+
+Стаття 6 (Відмова від гарантій)
+Це програмне забезпечення надається «як є» без будь-яких гарантій, явних чи неявних. Автор не несе відповідальності за будь-які претензії, збитки чи інші юридичні зобов'язання, що виникають внаслідок використання цього програмного забезпечення.
+
+Стаття 7 (Мови)
+Якщо ця ліцензія надається кількома мовами та між ними є розбіжності, перевагу має японська версія.
+
+
+--------------------------------------------------------------------------------
+
+
+Copyright (c) 2026 saita
+
+Permission is granted to use, copy, modify, and distribute this software for both personal and commercial purposes, subject to the following conditions:
+
+Article 1 (Copyright Notice)
+All copies or substantial portions of this software must include the above copyright notice and the full text of this license.
+
+Article 2 (Prohibited Use)
+The United States Bureau of Alcohol, Tobacco, Firearms and Explosives (ATF), or any other national government agency responsible for the regulation of firearms or explosives (each, a "Designated Agency"), may not use this software itself.
+However, use of this software by a private company that performs work under contract for a Designated Agency is not covered by this prohibition.
+
+Article 3 (Liquidated Damages)
+If a Designated Agency uses this software in violation of Article 2, that Designated Agency shall, as part of its responsibility, pay the author liquidated damages of 100,000,000 Japanese yen (JPY 100,000,000).
+
+Article 4 (Acceptance)
+Anyone who uses, copies, modifies, or distributes this software is deemed to have agreed to the terms of this license.
+
+Article 5 (Images)
+Images included in this software (including files in the images folder) are not covered by this license. Rights in those images belong to their respective rights holders.
+
+Article 6 (No Warranty)
+This software is provided "as is," without any warranties of any kind, either express or implied. The author assumes no liability for any claims, damages, or other legal responsibilities arising from the use of this software.
+
+Article 7 (Languages)
+In the event that this license is provided in multiple languages, the Japanese version shall prevail in the case of any discrepancies.
