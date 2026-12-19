@@ -5,6 +5,9 @@ compatibility_date = "2025-06-01"
 # public/ を静的ファイルとして配信（/ と /captcha/widget.js）
 [assets]
 directory = "./public"
+binding = "ASSETS"
+# すべてのリクエストをまずWorkerが受ける（入場ゲートのため）。静的ファイルはWorkerから配る
+run_worker_first = true
 
 # images/*.jpg を Worker に同梱（公開URLでは配信されない）
 [[rules]]
@@ -27,3 +30,13 @@ new_sqlite_classes = ["CaptchaState"]
 #   "https://a.com,https://b.com"    … 書いたサイトだけ
 #   ""                               … このWorkerのデモ画面だけ
 ALLOWED_ORIGINS = "*"
+
+# ---- 入場ゲート（サイトに入る前の確認） ----
+# "1" にすると、確認が済んでいない人にはこのWorkerが確認ページを出し、
+# 済んだ人だけ本来のサイトを見られる。デモ画面は使えなくなる。
+GATE_ENABLED = "0"
+# 守りたいサイトのURL（例: "https://example.com"）。
+# そのサイトのドメインをCloudflareで管理していて、Workerをそのドメインに割り当てるなら空のままでよい。
+GATE_ORIGIN = ""
+# 一度確認した人を何時間通すか
+GATE_TTL_HOURS = "12"
