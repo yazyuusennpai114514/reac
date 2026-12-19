@@ -26,6 +26,15 @@ import i23 from '../images/23.jpg';
 import i24 from '../images/24.jpg';
 import i25 from '../images/25.jpg';
 import i26 from '../images/26.jpg';
+import i27 from '../images/27.jpg';
+import i28 from '../images/28.jpg';
+import i29 from '../images/29.jpg';
+import i30 from '../images/30.jpg';
+import i31 from '../images/31.jpg';
+import i32 from '../images/32.jpg';
+import i33 from '../images/33.jpg';
+import i34 from '../images/34.jpg';
+import i35 from '../images/35.jpg';
 export const IMAGES = {
   '00.jpg': i0,
   '01.jpg': i1,
@@ -54,4 +63,13 @@ export const IMAGES = {
   '24.jpg': i24,
   '25.jpg': i25,
   '26.jpg': i26,
+  '27.jpg': i27,
+  '28.jpg': i28,
+  '29.jpg': i29,
+  '30.jpg': i30,
+  '31.jpg': i31,
+  '32.jpg': i32,
+  '33.jpg': i33,
+  '34.jpg': i34,
+  '35.jpg': i35,
 };
