@@ -1,0 +1,135 @@
+{
+  "images": [
+    {
+      "file": "00.jpg",
+      "g": "jp"
+    },
+    {
+      "file": "01.jpg",
+      "g": "jp"
+    },
+    {
+      "file": "02.jpg",
+      "g": "cv"
+    },
+    {
+      "file": "03.jpg",
+      "g": "cv"
+    },
+    {
+      "file": "04.jpg",
+      "g": "jp"
+    },
+    {
+      "file": "05.jpg",
+      "g": "cv"
+    },
+    {
+      "file": "06.jpg",
+      "g": "cv"
+    },
+    {
+      "file": "07.jpg",
+      "g": "jp"
+    },
+    {
+      "file": "08.jpg",
+      "g": "cv"
+    },
+    {
+      "file": "09.jpg",
+      "g": "ak47"
+    },
+    {
+      "file": "10.jpg",
+      "g": "ak47"
+    },
+    {
+      "file": "11.jpg",
+      "g": "ak"
+    },
+    {
+      "file": "12.jpg",
+      "g": "ak"
+    },
+    {
+      "file": "13.jpg",
+      "g": "ak"
+    },
+    {
+      "file": "14.jpg",
+      "g": "ak"
+    },
+    {
+      "file": "15.jpg",
+      "g": "ak"
+    },
+    {
+      "file": "16.jpg",
+      "g": "ak"
+    },
+    {
+      "file": "17.jpg",
+      "g": "ak"
+    },
+    {
+      "file": "18.jpg",
+      "g": "ar15"
+    },
+    {
+      "file": "19.jpg",
+      "g": "ar15"
+    },
+    {
+      "file": "20.jpg",
+      "g": "arx"
+    },
+    {
+      "file": "21.jpg",
+      "g": "arx"
+    },
+    {
+      "file": "22.jpg",
+      "g": "arx"
+    },
+    {
+      "file": "23.jpg",
+      "g": "arx"
+    },
+    {
+      "file": "24.jpg",
+      "g": "arx"
+    },
+    {
+      "file": "25.jpg",
+      "g": "arx"
+    },
+    {
+      "file": "26.jpg",
+      "g": "arx"
+    }
+  ],
+  "questions": [
+    {
+      "text": "空母",
+      "pos": "cv",
+      "neg": [
+        "jp"
+      ]
+    },
+    {
+      "text": "AK-47",
+      "pos": "ak47",
+      "neg": [
+        "ak"
+      ]
+    },
+    {
+      "text": "AR-15（米国の民間版）",
+      "pos": "ar15",
+      "neg": [
+        "arx"
+      ]
+    }
+  ]
+}
