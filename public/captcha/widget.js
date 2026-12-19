@@ -117,7 +117,7 @@
       el.appendChild(ok);
       el.dispatchEvent(new CustomEvent('captcha:verified', { bubbles: true, detail: { token: res.token } }));
       // トークンの期限が切れる前に、自動で新しい問題に戻す
-      timer = setTimeout(function () { load(); }, Math.max(10, res.ttl - 15) * 1000);
+      timer = setTimeout(function () { if (el.isConnected) load(); }, Math.max(10, res.ttl - 15) * 1000);
     }
 
     load();
