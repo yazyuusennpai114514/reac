@@ -67,7 +67,8 @@
           location.reload();
           return;
         }
-        try { localStorage.setItem(KEY, j.pass); } catch (err) {}
+        // サーバーが「保持しない」設定なら、何も保存しない（次に開くとまた確認が出る）
+        if (j.remember !== false) { try { localStorage.setItem(KEY, j.pass); } catch (err) {} }
         reveal(overlay);
       });
     });
