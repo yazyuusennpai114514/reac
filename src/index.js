@@ -50,12 +50,13 @@ const getState = env => env.STATE.get(env.STATE.idFromName('global'));
 // ---- 入場パス（サイトに入る前の確認用。署名つき・Cookieまたは文字列） ----
 const normHost = s => (typeof s === 'string' && /^[a-z0-9.-]{1,253}$/i.test(s)) ? s.toLowerCase() : '';
 async function issuePass(env, host) {
-  const ttl = (+env.GATE_TTL_HOURS || 12) * 3600;
-  const payload = b64u(enc.encode(JSON.stringify({ e: Date.now() + ttl * 1000, h: host || undefined })));
+  // GATE_REMEMBER="0" のときは「保持しない」: パスは数十秒だけ有効で、ページ本体の読み込みで使い切る
+  const ttl = env.GATE_REMEMBER === '0' ? (+env.GATE_ONCE_SECONDS || 30) : (+env.GATE_TTL_HOURS || 12) * 3600;
+  const payload = b64u(enc.encode(JSON.stringify({ e: Date.now() + ttl * 1000, h: host || undefined, n: hex(8) })));
   const sig = await crypto.subtle.sign('HMAC', await hmacKey(env.CAPTCHA_SECRET, ['sign']), enc.encode('pass.' + payload));
   return { value: payload + '.' + b64u(new Uint8Array(sig)), ttl };
 }
-async function checkPass(env, v, host) {
+async function checkPass(env, v, host, consume) {
   if (typeof v !== 'string') return false;
   const parts = v.split('.');
   if (parts.length !== 2) return false;
@@ -64,7 +65,9 @@ async function checkPass(env, v, host) {
     if (!ok) return false;
     const d = JSON.parse(dec.decode(unb64u(parts[0])));
     if (!d || Date.now() > d.e) return false;
-    return !d.h || d.h === normHost(host); // ホスト名つきのパスは、そのサイトでだけ有効
+    if (d.h && d.h !== normHost(host)) return false; // ホスト名つきのパスは、そのサイトでだけ有効
+    if (consume) return d.n ? await getState(env).useToken(d.n, d.e) : false; // 1回だけ有効
+    return true;
   } catch (e) { return false; }
 }
 function getCookie(req, name) {
@@ -89,7 +92,10 @@ const GATE_PAGE = [
 
 async function gateHandler(req, env, url) {
   if (!env.CAPTCHA_SECRET) return new Response('CAPTCHA_SECRET is not set', { status: 500 });
-  if (!(await checkPass(env, getCookie(req, 'captcha_pass'), url.hostname))) {
+  const dest = req.headers.get('Sec-Fetch-Dest');
+  const isDoc = env.GATE_REMEMBER === '0' &&
+    (dest ? ['document', 'iframe', 'frame', 'embed', 'object'].includes(dest) : (req.headers.get('Accept') || '').includes('text/html'));
+  if (!(await checkPass(env, getCookie(req, 'captcha_pass'), url.hostname, isDoc))) {
     return new Response(GATE_PAGE, {
       status: 403,
       headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', 'X-Content-Type-Options': 'nosniff' }
@@ -267,7 +273,7 @@ async function route(req, env) {
     let body;
     try { body = await readBody(req); } catch (e) { return json({ success: false }, 400); }
     if (!siteSecretOk(env, body.secret || '')) return json({ success: false }, 403);
-    return json({ success: await checkPass(env, body.pass, body.host) });
+    return json({ success: await checkPass(env, body.pass, body.host, body.consume === true) });
   }
 
   // 確認に成功したトークンを「入場パス」に交換する（Cookieで返す。return=token なら文字列で返す）
@@ -278,8 +284,9 @@ async function route(req, env) {
     let host = normHost(body.host);
     if (!host) { try { host = normHost(new URL(req.headers.get('Origin') || '').hostname); } catch (e) {} }
     const pass = await issuePass(env, host || url.hostname);
-    if (body.return === 'token') return json({ ok: true, pass: pass.value, ttl: pass.ttl });
-    const res = json({ ok: true, ttl: pass.ttl });
+    const remember = env.GATE_REMEMBER !== '0';
+    if (body.return === 'token') return json({ ok: true, pass: pass.value, ttl: pass.ttl, remember });
+    const res = json({ ok: true, ttl: pass.ttl, remember });
     res.headers.append('Set-Cookie', 'captcha_pass=' + pass.value + '; Path=/; Max-Age=' + pass.ttl + '; HttpOnly; SameSite=Lax' + (url.protocol === 'https:' ? '; Secure' : ''));
     return res;
   }
